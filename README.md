@@ -1,3 +1,4 @@
+<!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
@@ -196,32 +197,6 @@
             font-size: 13px;
         }
 
-        .location-field {
-            display: flex;
-            gap: 6px;
-            align-items: center;
-        }
-
-        .btn-loc-mini {
-            padding: 9px 10px;
-            border: none;
-            border-radius: 7px;
-            background: #b45309;
-            color: #fff;
-            font-weight: 600;
-            font-size: 12px;
-            white-space: nowrap;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-        }
-
-        .btn-loc-mini:disabled {
-            opacity: 0.7;
-            cursor: not-allowed;
-        }
-
         .results-area {
             padding: 14px 20px 24px;
             overflow-y: auto;
@@ -292,7 +267,6 @@
 
         .btn-call { background: #15803d; }
         .btn-map { background: #1d4ed8; }
-        .btn-loc-add { background: #b45309; }
 
         .right-panel {
             position: relative;
@@ -340,21 +314,6 @@
         }
 
         #loading { color: #f87171; text-align: center; padding: 30px; font-weight: 600; }
-
-        #toast {
-            position: fixed;
-            bottom: 18px;
-            left: 18px;
-            z-index: 9999;
-            background: #111827;
-            color: #fff;
-            border: 1px solid #ef4444;
-            padding: 11px 16px;
-            border-radius: 9px;
-            display: none;
-            font-size: 13px;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
-        }
 
         @media (max-width: 900px) {
             .workspace {
@@ -412,12 +371,7 @@
                     </select>
                     <input type="text" id="w_adres" placeholder="Adres">
                     <input type="text" id="w_tel" placeholder="Telefon">
-                    <div class="location-field">
-                        <input type="text" id="w_konum" placeholder="Konum" oninput="syncWaPinFromInput()">
-                        <button class="btn-loc-mini" type="button" onclick="waKonumCek(this)">
-                            <i class="fas fa-crosshairs"></i> Konum Çek
-                        </button>
-                    </div>
+                    <input type="text" id="w_konum" placeholder="Konum (isteğe bağlı)">
                     <input type="text" id="w_personel" placeholder="Gönderen" value="Murat ORTAÇ">
                 </div>
                 <button class="btn-wa" type="button" onclick="whatsappGonder(true)">
@@ -438,8 +392,6 @@
     </div>
 </div>
 
-<div id="toast"></div>
-
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
     const EXEC_URL = "https://script.google.com/macros/s/AKfycbySAqn7oXc4jK1OCVAFEzlFICUQWue8lrIV6kWcEpLgmq4HxYGGx6X9LuZkHDFy9SWr/exec";
@@ -447,7 +399,7 @@
     const ADMIN_WA_PHONE = "905323943946";
 
     let firmaVerileri = [];
-    let map, markersLayer, waMarkerLayer;
+    let map, markersLayer;
     let activeIndex = null;
 
     function initMap() {
@@ -457,7 +409,6 @@
             attribution: "&copy; OpenStreetMap"
         }).addTo(map);
         markersLayer = L.layerGroup().addTo(map);
-        waMarkerLayer = L.layerGroup().addTo(map);
     }
 
     function parseCoords(loc) {
@@ -497,61 +448,8 @@
         });
     }
 
-    function setWaPin(coords, pan = true) {
-        waMarkerLayer.clearLayers();
-        if (!coords) return;
-        const firmaAdi = document.getElementById("w_ad").value.trim() || "Yeni Firma Konumu";
-        const marker = L.marker(coords, { icon: createColoredPin("#9333ea") })
-            .bindPopup(`<strong>${escapeHtml(firmaAdi)}</strong><br>Geçici Konum: ${coords.join(", ")}`)
-            .addTo(waMarkerLayer);
-        marker.openPopup();
-        document.getElementById("selectedInfo").innerHTML =
-            `<strong>${escapeHtml(firmaAdi)}</strong> — Geçici pin: ${coords.join(", ")}`;
-        if (pan) {
-            map.setView(coords, 16);
-        }
-    }
-
-    function syncWaPinFromInput() {
-        const coords = parseCoords(document.getElementById("w_konum").value);
-        if (!coords) {
-            waMarkerLayer.clearLayers();
-            return;
-        }
-        setWaPin(coords, false);
-    }
-
-    function notify(msg) {
-        const t = document.getElementById("toast");
-        t.textContent = msg;
-        t.style.display = "block";
-        clearTimeout(window._toastTimer);
-        window._toastTimer = setTimeout(() => { t.style.display = "none"; }, 3000);
-    }
-
     function toggleWaPanel() {
         document.getElementById("waPanel").classList.toggle("open");
-    }
-
-    async function waKonumCek(btnEl) {
-        const inputEl = document.getElementById("w_konum");
-        const prev = btnEl.innerHTML;
-        btnEl.disabled = true;
-        btnEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Çekiliyor...';
-        try {
-            const coordsStr = await konumAl();
-            inputEl.value = coordsStr;
-            const coords = parseCoords(coordsStr);
-            if (coords) {
-                setWaPin(coords, true);
-            }
-            notify(`Konum eklendi ve haritada işaretlendi: ${coordsStr}`);
-        } catch (err) {
-            notify(err.message || "Konum alınamadı.");
-        } finally {
-            btnEl.disabled = false;
-            btnEl.innerHTML = prev;
-        }
     }
 
     function whatsappGonder(withDetails = false) {
@@ -657,7 +555,7 @@
             marker.addTo(markersLayer);
             bounds.push(coords);
         });
-        if (bounds.length && activeIndex === null && waMarkerLayer.getLayers().length === 0) {
+        if (bounds.length && activeIndex === null) {
             map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
         }
     }
@@ -697,7 +595,7 @@
 
             const locBtn = mapHref
                 ? `<a href="${escapeHtml(mapHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-map" onclick="event.stopPropagation()"><i class="fas fa-location-arrow"></i> Harita</a>`
-                : `<button type="button" class="btn btn-loc-add" onclick="event.stopPropagation(); konumCek(${Number(f.rowIndex || 0)}, this)"><i class="fas fa-crosshairs"></i> Konum Çek</button>`;
+                : "";
 
             const metaTime = [f.tarih, f.saat].filter(Boolean).join(" ");
 
@@ -734,55 +632,6 @@
             return terms.every(t => hay.includes(t));
         });
         listeyiGoster(filtered);
-    }
-
-    function konumAl() {
-        return new Promise((resolve, reject) => {
-            if (!navigator.geolocation) {
-                reject(new Error("GPS desteklenmiyor."));
-                return;
-            }
-            navigator.geolocation.getCurrentPosition(
-                pos => resolve(`${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}`),
-                err => reject(new Error(err.message || "Konum alınamadı.")),
-                { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-            );
-        });
-    }
-
-    async function konumCek(rowIndex, btnEl) {
-        if (!rowIndex) return;
-        const prev = btnEl.innerHTML;
-        btnEl.disabled = true;
-        btnEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Çekiliyor...';
-        try {
-            const coords = await konumAl();
-            const res = await fetch(EXEC_URL, {
-                method: "POST",
-                headers: { "Content-Type": "text/plain;charset=utf-8" },
-                body: JSON.stringify({
-                    action: "updateRecord",
-                    module: MODULE_KEY,
-                    rowIndex,
-                    rowData: { "KONUM": coords }
-                })
-            });
-            const data = await res.json();
-            if (data && data.ok) {
-                notify(`Konum kaydedildi: ${coords}`);
-                const [lat, lng] = coords.split(",").map(Number);
-                map.setView([lat, lng], 16);
-                await verileriGetir();
-            } else {
-                notify((data && data.message) || "Kaydedilemedi.");
-                btnEl.disabled = false;
-                btnEl.innerHTML = prev;
-            }
-        } catch (err) {
-            notify(err.message || "Konum hatası.");
-            btnEl.disabled = false;
-            btnEl.innerHTML = prev;
-        }
     }
 
     initMap();
